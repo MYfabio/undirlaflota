@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isDbConfigured, query } from "@/lib/db";
+import { nomsCurts } from "@/lib/noms";
 
 export async function GET() {
   const session = await getSession();
@@ -11,7 +12,7 @@ export async function GET() {
   if (!isDbConfigured || session.codeId.startsWith("demo-")) return NextResponse.json({ scores: [], persisted: false });
 
   try {
-    const scores = await query(
+    const files = await query<{ username: string }>(
       `select username,
               count(*)::int as games,
               sum(case when won then 1 else 0 end)::int as wins,
@@ -25,6 +26,8 @@ export async function GET() {
        limit 20`,
       [session.codeId],
     );
+    const noms = nomsCurts(files.map((f) => ({ id: f.username, username: f.username })));
+    const scores = files.map((f) => ({ ...f, username: noms.get(f.username)! }));
     return NextResponse.json({ scores, persisted: true });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message, scores: [] }, { status: 500 });

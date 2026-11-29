@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { computeStats, type GameState } from "@/lib/gameEngine";
 import { isDbConfigured, query, queryOne } from "@/lib/db";
+import { partidaSenseCognoms } from "@/lib/noms";
 
 export async function POST(req: Request) {
   const session = await getSession();
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
     if (existing && existing.player_a !== session.playerId && existing.player_b !== session.playerId) {
       return NextResponse.json({ error: "No ets jugador d'aquesta partida" }, { status: 403 });
     }
+    partidaSenseCognoms(state);
     const finished = state.phase === "finished";
     const statsA = computeStats(state, "a");
     const statsB = computeStats(state, "b");

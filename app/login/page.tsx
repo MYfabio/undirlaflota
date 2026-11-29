@@ -39,13 +39,14 @@ function LoginInner() {
   // Validació en viu del codi
   useEffect(() => {
     const c = code.trim().toUpperCase();
-    if (c.length < 5) return setCodeInfo(null);
+    // Només amb el codi sencer: cada comprovació errònia compta per al límit.
+    if (!/^[A-Z0-9]{2,10}-[A-Z0-9]{4,8}$/.test(c)) return setCodeInfo(null);
     const h = setTimeout(() => {
       fetch("/api/auth/verify-code", { method: "POST", body: JSON.stringify({ code: c }) })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => setCodeInfo(d?.valid ? { school: d.school, course: d.course } : null))
         .catch(() => setCodeInfo(null));
-    }, 350);
+    }, 700);
     return () => clearTimeout(h);
   }, [code]);
 
@@ -56,7 +57,7 @@ function LoginInner() {
     const r = await fetch("/api/auth/login", { method: "POST", body: JSON.stringify({ code, username }) });
     const d = await r.json();
     setLoading(false);
-    if (!r.ok) return setError(r.status === 401 ? t("login.errCode") : r.status === 400 ? t("login.errUser") : d.error);
+    if (!r.ok) return setError(r.status === 429 ? t("login.errMassa") : r.status === 401 ? t("login.errCode") : r.status === 400 ? t("login.errUser") : d.error);
     setSession(d.session);
   }
 
@@ -78,7 +79,7 @@ function LoginInner() {
               </div>
               <label className="block">
                 <span className="text-sm font-bold">{t("login.code")}</span>
-                <input className="input coord mt-1 uppercase" placeholder="ESO3A-2026" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" required />
+                <input className="input coord mt-1 uppercase" placeholder="CURS-XXXXXX" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" required />
                 {codeInfo && <span className="mt-1 block text-xs text-estrategia">✓ {codeInfo.school} · {codeInfo.course}</span>}
               </label>
               <label className="block">
@@ -111,7 +112,7 @@ function LoginInner() {
             <div className="space-y-5">
               <div>
                 <h1 className="text-2xl font-black">{t("login.hello", { name: session.username })}</h1>
-                <p className="mt-1 text-sm text-mar-100/75">{session.school} · {session.course} · <span className="coord">{session.code}</span></p>
+                <p className="mt-1 text-sm text-mar-100/75">{session.school} · {session.course}{!session.code.startsWith("GOOGLE-") && <> · <span className="coord">{session.code}</span></>}</p>
               </div>
               <div className="grid gap-3">
                 <button className="btn-primary" onClick={() => router.push("/game?resume=1")}>{t("login.resume")}</button>

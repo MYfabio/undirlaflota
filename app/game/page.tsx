@@ -110,7 +110,7 @@ function OnlineLobby({ session, onStart, t }: { session: NonNullable<Session>; o
         {!data ? (
           <p className="mt-2 animate-pulse text-sm text-mar-300">{t("common.loading")}</p>
         ) : data.classmates.length === 0 ? (
-          <p className="mt-2 text-sm text-mar-100/70">{t("lobby.noClassmates", { code: session.code })}</p>
+          <p className="mt-2 text-sm text-mar-100/70">{session.code.startsWith("GOOGLE-") ? t("lobby.noClassmatesGoogle") : t("lobby.noClassmates", { code: session.code })}</p>
         ) : (
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {data.classmates.map((c) => {

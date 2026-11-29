@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { isDbConfigured, query, queryOne, type GameRow } from "@/lib/db";
 import type { GameState } from "@/lib/gameEngine";
+import { partidaSenseCognoms } from "@/lib/noms";
 
 export async function GET(req: Request) {
   const session = await getSession();
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
       if (!waiting) return NextResponse.json({ state: null, reason: "Cap partida en espera" });
       const state = waiting.state as GameState;
       state.players.b.name = session.username;
+      partidaSenseCognoms(state);
       await query("update games set player_b = $1, status = 'active', state = $2, updated_at = now() where id = $3", [me, JSON.stringify(state), waiting.id]);
       return NextResponse.json({ state, role: "b" });
     }
@@ -51,7 +53,7 @@ export async function GET(req: Request) {
         );
     if (!row) return NextResponse.json({ state: null });
     const role = row.player_a === me ? "a" : "b";
-    return NextResponse.json({ state: row.state as GameState, role, status: row.status });
+    return NextResponse.json({ state: partidaSenseCognoms(row.state as GameState), role, status: row.status });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message, state: null }, { status: 500 });
   }

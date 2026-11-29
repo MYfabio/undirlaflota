@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { createGame, type GameState } from "@/lib/gameEngine";
 import { isDbConfigured, query, queryOne } from "@/lib/db";
+import { nomCurt, nomsCurts, partidaSenseCognoms } from "@/lib/noms";
 
 interface GameLite {
   id: string;
@@ -26,10 +27,9 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Cal iniciar sessió" }, { status: 401 });
   if (!isDbConfigured || session.codeId.startsWith("demo-")) return NextResponse.json({ persisted: false, classmates: [], incoming: [], outgoing: [] });
   try {
-    const classmates = await query<{ id: string; username: string }>(
-      "select id, username from players where code_id = $1 and id <> $2::uuid order by username",
-      [session.codeId, session.playerId],
-    );
+    const tots = await query<{ id: string; username: string }>("select id, username from players where code_id = $1 order by username", [session.codeId]);
+    const noms = nomsCurts(tots);
+    const classmates = tots.filter((p) => p.id !== session.playerId).map((p) => ({ id: p.id, username: noms.get(p.id)! }));
     const rows = await query<GameLite>(
       `select g.id, g.player_a, g.player_b, g.status, g.created_at, pa.username as name_a, pb.username as name_b
        from games g
@@ -39,8 +39,8 @@ export async function GET() {
        order by g.created_at desc limit 20`,
       [session.playerId],
     );
-    const incoming = rows.filter((r) => r.player_b === session.playerId).map((r) => ({ id: r.id, from: r.name_a ?? "?", at: r.created_at }));
-    const outgoing = rows.filter((r) => r.player_a === session.playerId).map((r) => ({ id: r.id, to: r.name_b ?? "?", at: r.created_at }));
+    const incoming = rows.filter((r) => r.player_b === session.playerId).map((r) => ({ id: r.id, from: noms.get(r.player_a) ?? nomCurt(r.name_a), at: r.created_at }));
+    const outgoing = rows.filter((r) => r.player_a === session.playerId).map((r) => ({ id: r.id, to: noms.get(r.player_b ?? "") ?? nomCurt(r.name_b), at: r.created_at }));
     return NextResponse.json({ persisted: true, classmates, incoming, outgoing });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
@@ -59,6 +59,7 @@ export async function POST(req: Request) {
       if (!g || g.player_b !== session.playerId) return NextResponse.json({ error: "Repte no trobat" }, { status: 404 });
       const state = g.state;
       state.players.b.name = session.username;
+      partidaSenseCognoms(state);
       await query("update games set status = 'active', state = $1, updated_at = now() where id = $2", [JSON.stringify(state), body.accept]);
       return NextResponse.json({ state, role: "b" });
     }
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
       // Evitem reptes duplicats
       const dup = await queryOne("select id from games where mode = 'online' and status = 'waiting' and player_a = $1 and player_b = $2", [session.playerId, opp.id]);
       if (dup) return NextResponse.json({ error: "Ja has reptat aquest company", id: dup.id }, { status: 409 });
-      const state = createGame("online", session.username, opp.username);
+      const state = createGame("online", nomCurt(session.username), nomCurt(opp.username));
       await query(
         `insert into games (id, player_a, player_b, status, mode, state, ships_a, ships_b, attacks_a, attacks_b)
          values ($1, $2, $3, 'waiting', 'online', $4, '[]', '[]', '[]', '[]')`,

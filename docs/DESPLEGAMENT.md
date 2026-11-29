@@ -15,7 +15,7 @@
 ```
 DATABASE_URL=${{Postgres.DATABASE_URL}}      # referència al servei Postgres del mateix projecte
 SESSION_SECRET=<cadena llarga aleatòria>
-DEMO_CLASS_CODES=DEMO-2026,ESO3A-2026        # codis acceptats també sense BD
+DEMO_CLASS_CODES=DEMO-2026                   # codis acceptats també sense BD
 NEXT_PUBLIC_SITE_URL=https://enfonsarlaflota.aulaia.cat
 NODE_ENV=production
 GOOGLE_CLIENT_ID=                            # opcional: entrada amb Google
@@ -33,7 +33,7 @@ Sense `DATABASE_URL` l'app funciona igualment: sessió per cookie, partides a `l
 ### 1. Base de dades (Postgres a Railway)
 1. Al projecte Railway: `railway add --database postgres` (ja fet: servei `Postgres`).
 2. Al servei `web`: `DATABASE_URL=${{Postgres.DATABASE_URL}}` (ja fet).
-3. Les taules es creen soles al primer accés (`lib/db.ts` → `ensureSchema`). També s'insereix el codi `ESO3A-2026`.
+3. Les taules es creen soles al primer accés (`lib/db.ts` → `ensureSchema`). No s'hi insereix cap classe: les crea el docent des de `/docent`.
 4. Per afegir codis de classe: `railway connect Postgres` i
    `insert into classroom_codes (code, school, course, teacher, expires_at) values ('ESO4B-2026','Institut Escola Industrial','4t ESO B','Fabio', now() + interval '1 year');`
 
@@ -76,7 +76,7 @@ URL provisional del servei: https://web-production-c5be8.up.railway.app
 ### 4b. Entrada amb Google (opcional)
 Google Cloud Console → APIs i serveis → Credencials → ID de client OAuth (aplicació web).
 Orígens: `https://enfonsarlaflota.aulaia.cat`, `http://localhost:3215`. URI de redirecció: `https://enfonsarlaflota.aulaia.cat/api/auth/google/callback` i `http://localhost:3215/api/auth/google/callback`.
-L'usuari de Google queda registrat a la classe automàtica `GOOGLE-<DOMINI>` (es crea sola) i pot reptar companys del mateix domini.
+L'usuari de Google queda registrat a la classe automàtica del domini (es crea sola; el seu codi és intern i no serveix per entrar) i pot reptar companys del mateix domini.
 
 ### 4c. Rols i panell de docent (`/docent`)
 - **Alumne**: entra amb codi de classe i nom, o amb Google. No veu cap panell.

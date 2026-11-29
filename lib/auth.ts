@@ -1,7 +1,7 @@
 /**
  * Autenticació per codi de classe (patró MatEscac / aulaia).
  *
- * No hi ha contrasenyes: el docent crea un codi (ex. ESO3A-2026) i l'alumne
+ * No hi ha contrasenyes: el docent crea un codi (prefix del curs + caràcters a l'atzar) i l'alumne
  * entra amb codi + nom d'usuari. La sessió es guarda en una cookie signada
  * (HMAC) que conté { playerId, username, codeId, code, school, course }.
  *
@@ -11,6 +11,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { isDbConfigured, query, queryOne, type ClassroomCodeRow } from "./db";
+import { nomCurt } from "./noms";
 
 export const SESSION_COOKIE = "undirlaflota_session";
 const SECRET = process.env.SESSION_SECRET ?? "undirlaflota-dev-secret-canvia-me";
@@ -53,6 +54,8 @@ function demoCodes(): ClassroomCodeRow[] {
 export async function findClassroomCode(raw: string): Promise<ClassroomCodeRow | null> {
   const code = normalizeCode(raw);
   if (!CODE_REGEX.test(code)) return null;
+  // La classe automàtica de Google (GOOGLE-…) només s'obre entrant amb Google.
+  if (code.startsWith("GOOGLE-")) return null;
   if (isDbConfigured) {
     const row = await queryOne<ClassroomCodeRow>("select * from classroom_codes where code = $1", [code]);
     if (row) {
@@ -106,6 +109,8 @@ export function decodeSession(token: string | undefined): Session | null {
   try {
     const s = JSON.parse(Buffer.from(payload, "base64url").toString()) as Session;
     if (s.exp < Date.now()) return null;
+    // Sessions obertes abans amb el codi GOOGLE-… sense passar per Google: ja no valen.
+    if (s.code?.startsWith("GOOGLE-") && !s.email) return null;
     return s;
   } catch {
     return null;
@@ -120,7 +125,7 @@ export function buildSession(codeRow: ClassroomCodeRow, player: { id: string; us
     code: codeRow.code,
     school: codeRow.school,
     course: codeRow.course,
-    teacher: codeRow.teacher,
+    teacher: nomCurt(codeRow.teacher),
     ...(email ? { email: email.toLowerCase() } : {}),
     exp: Date.now() + SESSION_DAYS * 86400_000,
   };

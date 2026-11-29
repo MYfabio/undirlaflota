@@ -93,9 +93,6 @@ create table if not exists enllacos_acces (
   creat_el timestamptz not null default now()
 );
 create index if not exists enllacos_acces_email_idx on enllacos_acces(email, creat_el);
-insert into classroom_codes (code, school, course, teacher, expires_at)
-values ('ESO3A-2026', 'Institut Escola Industrial', '3r ESO A', 'Fabio', now() + interval '1 year')
-on conflict (code) do nothing;
 `;
 
 /** Crea les taules si no existeixen (una sola vegada per procés). */

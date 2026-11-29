@@ -6,8 +6,8 @@
  * només s'accepten comptes d'aquest domini (ex. escolaindustrial.org).
  *
  * L'usuari de Google es registra com a jugador dins d'una classe automàtica
- * per domini (codi GOOGLE-<DOMINI>), de manera que pot reptar companys del
- * mateix centre. Si ja existia un jugador amb aquest correu, es reutilitza.
+ * per domini (codi intern GOOGLE-<atzar>, que no serveix per entrar), de manera
+ * que pot reptar companys del mateix centre. Si ja existia un jugador amb aquest correu, es reutilitza.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { isDbConfigured, query, queryOne, type ClassroomCodeRow } from "./db";
@@ -74,18 +74,21 @@ export async function exchangeCode(code: string): Promise<GoogleUser> {
   return { email: info.email.toLowerCase(), name: info.name ?? info.email.split("@")[0], hd: info.hd };
 }
 
-/** Classe automàtica per domini de correu (es crea si no existeix). */
+/**
+ * Classe automàtica per domini de correu (es crea si no existeix). El codi és a
+ * l'atzar i només intern: les classes antigues es troben pel domini i es
+ * conserven amb els seus jugadors.
+ */
 export async function classroomForDomain(domain: string): Promise<ClassroomCodeRow> {
-  const code = `GOOGLE-${domain.split(".")[0].toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "CENTRE"}`;
+  const code = `GOOGLE-${randomBytes(4).toString("hex").toUpperCase()}`;
   if (!isDbConfigured) {
     return { id: `demo-${code}`, code, school: domain, course: "Google", teacher: "—", created_at: new Date(0).toISOString(), expires_at: null };
   }
-  const existing = await queryOne<ClassroomCodeRow>("select * from classroom_codes where code = $1", [code]);
+  const perDomini = "select * from classroom_codes where school = $1 and course = 'Google' and owner_email is null and code like 'GOOGLE-%' order by created_at, id limit 1";
+  const existing = await queryOne<ClassroomCodeRow>(perDomini, [domain]);
   if (existing) return existing;
-  const created = await queryOne<ClassroomCodeRow>(
-    "insert into classroom_codes (code, school, course, teacher) values ($1, $2, $3, $4) on conflict (code) do update set code = excluded.code returning *",
-    [code, domain, "Google", "—"],
-  );
+  await query("insert into classroom_codes (code, school, course, teacher) values ($1, $2, 'Google', '—') on conflict (code) do nothing", [code, domain]);
+  const created = await queryOne<ClassroomCodeRow>(perDomini, [domain]);
   if (!created) throw new Error("No s'ha pogut crear la classe");
   return created;
 }

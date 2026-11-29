@@ -15,6 +15,7 @@ import {
   upsertPlayer,
 } from "@/lib/auth";
 import { googleConfig } from "@/lib/google";
+import { adreca, anotaError, massaErrors } from "@/lib/limit";
 import { roleForEmail } from "@/lib/roles";
 
 export async function POST(req: Request) {
@@ -23,8 +24,13 @@ export async function POST(req: Request) {
   if (!USERNAME_REGEX.test(username)) {
     return NextResponse.json({ error: "Nom d'usuari no vàlid (2-24 lletres o números)" }, { status: 400 });
   }
+  const qui = adreca(req);
+  if (massaErrors(qui)) {
+    return NextResponse.json({ error: "Massa intents. Espera uns minuts." }, { status: 429 });
+  }
   const row = await findClassroomCode(String(body.code ?? ""));
   if (!row) {
+    anotaError(qui);
     return NextResponse.json({ error: "Codi de classe no vàlid o caducat. Demana'l al teu docent." }, { status: 401 });
   }
   try {

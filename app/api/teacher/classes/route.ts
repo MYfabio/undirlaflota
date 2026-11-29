@@ -14,7 +14,7 @@ const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sense 0/O ni 1/I
 function newCode(course: string): string {
   const prefix = course.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6);
   let suffix = "";
-  for (let i = 0; i < 4; i++) suffix += ALPHABET[randomInt(ALPHABET.length)];
+  for (let i = 0; i < 6; i++) suffix += ALPHABET[randomInt(ALPHABET.length)];
   return `${prefix.length >= 2 ? prefix : "CLASSE"}-${suffix}`;
 }
 

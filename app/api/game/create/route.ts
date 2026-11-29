@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { createGame, type GameMode } from "@/lib/gameEngine";
 import { isDbConfigured, query } from "@/lib/db";
+import { nomCurt } from "@/lib/noms";
 
 const MODES: GameMode[] = ["local", "ai", "online", "tutorial"];
 
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as { mode?: GameMode; opponentName?: string };
   const mode = MODES.includes(body.mode as GameMode) ? (body.mode as GameMode) : "local";
   const nameB = mode === "ai" ? "Ordinador" : String(body.opponentName ?? "Rival").trim().slice(0, 24) || "Rival";
-  const state = createGame(mode, session.username, nameB);
+  const state = createGame(mode, nomCurt(session.username), nomCurt(nameB));
 
   if (isDbConfigured && mode !== "tutorial") {
     try {
